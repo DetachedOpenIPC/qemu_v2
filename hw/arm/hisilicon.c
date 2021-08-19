@@ -25,10 +25,6 @@
 #include "qemu/error-report.h"
 #include "hw/char/pl011.h"
 
-#define VERSATILE_FLASH_ADDR 0x34000000
-#define VERSATILE_FLASH_SIZE (64 * 1024 * 1024)
-#define VERSATILE_FLASH_SECT_SIZE (256 * 1024)
-
 /* Primary interrupt controller.  */
 
 #define TYPE_VERSATILE_PB_SIC "hi3516ev100_sic"
@@ -194,16 +190,6 @@ static void versatile_init(MachineState *machine, int board_id)
     I2CBus *i2c;
     int n;
     int done_smc = 0;
-    DriveInfo *dinfo;
-
-    if (machine->ram_size > 0x10000000) {
-        /* Device starting at address 0x10000000,
-         * and memory cannot overlap with devices.
-         * Refuse to run rather than behaving very confusingly.
-         */
-        error_report("hi3516ev100: memory size must not exceed 256MB");
-        exit(1);
-    }
 
     cpuobj = object_new(machine->cpu_type);
 
@@ -211,17 +197,32 @@ static void versatile_init(MachineState *machine, int board_id)
      * currently support EL3 so the CPU EL3 property is disabled before
      * realization.
      */
-    if (object_property_find(cpuobj, "has_el3", NULL)) {
-        object_property_set_bool(cpuobj, false, "has_el3", &error_fatal);
-    }
+    //if (object_property_find(cpuobj, "has_el3", NULL)) {
+    //    object_property_set_bool(cpuobj, false, "has_el3", &error_fatal);
+    //}
 
     object_property_set_bool(cpuobj, true, "realized", &error_fatal);
 
     cpu = ARM_CPU(cpuobj);
 
-    /* ??? RAM should repeat to fill physical memory space.  */
-    /* SDRAM at address zero.  */
-    memory_region_add_subregion(sysmem, 0, machine->ram);
+    memory_region_add_subregion(sysmem, 0x80000000, machine->ram);
+
+        /* Internal RAM */
+    MemoryRegion *sram = g_new(MemoryRegion, 1);
+
+    #define EXYNOS4210_IRAM_BASE_ADDR           0x00000000
+    #define EXYNOS4210_IRAM_SIZE                0x01000000 /* 128M */
+    memory_region_init_ram(sram, NULL, "exynos4210.iram",
+                           EXYNOS4210_IRAM_SIZE, &error_fatal);
+    memory_region_add_subregion(sysmem, EXYNOS4210_IRAM_BASE_ADDR,
+                                sram);
+
+    MemoryRegion *root = g_new(MemoryRegion, 1);
+    memory_region_init_ram(root, NULL, "root.iram",
+                           0x100000, &error_fatal);
+    memory_region_add_subregion(sysmem, 0x4000000,
+                                root);
+
 
     sysctl = qdev_create(NULL, "realview_sysctl");
     qdev_prop_set_uint32(sysctl, "sys_id", 0x41007004);
@@ -363,17 +364,9 @@ static void versatile_init(MachineState *machine, int board_id)
     /* 0x101f4000 SSPI.  */
     /* 0x34000000 NOR Flash */
 
-    dinfo = drive_get(IF_PFLASH, 0, 0);
-    if (!pflash_cfi01_register(VERSATILE_FLASH_ADDR, "versatile.flash",
-                          VERSATILE_FLASH_SIZE,
-                          dinfo ? blk_by_legacy_dinfo(dinfo) : NULL,
-                          VERSATILE_FLASH_SECT_SIZE,
-                          4, 0x0089, 0x0018, 0x0000, 0x0, 0)) {
-        fprintf(stderr, "qemu: Error registering flash memory.\n");
-    }
-
     versatile_binfo.ram_size = machine->ram_size;
     versatile_binfo.board_id = board_id;
+    versatile_binfo.loader_start = 0x80000000;
     arm_load_kernel(cpu, machine, &versatile_binfo);
 }
 
