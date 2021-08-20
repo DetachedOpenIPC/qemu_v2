@@ -26,6 +26,7 @@
 #include "hw/char/pl011.h"
 #include "hw/sd/sd.h"
 #include "qom/object.h"
+#include "qemu/units.h"
 
 /* Board init.  */
 
@@ -53,12 +54,13 @@ static void versatile_init(MachineState *machine, int board_id)
 
 #if 0
     MemoryRegion *lowram = g_new(MemoryRegion, 1);
-    memory_region_init_alias(lowram, NULL, "vexpress.lowmem", machine->ram,
+    memory_region_init_alias(lowram, NULL, "lowmem", machine->ram,
                              0, 0x800000 * 2);
     memory_region_add_subregion(sysmem, 0x0, lowram);
 #endif
     memory_region_add_subregion(sysmem, /*0x80000000*/ 0, machine->ram);
 
+#if 0
     MemoryRegion *phys_ram = g_new(MemoryRegion, 1);
     MemoryRegion *phys_ram_alias = g_new(MemoryRegion, 1);
 
@@ -73,6 +75,7 @@ static void versatile_init(MachineState *machine, int board_id)
     memory_region_add_subregion(address_space_mem, ram_base, phys_ram);
     memory_region_add_subregion(address_space_mem, 0xc0000000 + ram_base,
                                 phys_ram_alias);
+#endif
 
     sysctl = qdev_new("realview_sysctl");
     qdev_prop_set_uint32(sysctl, "sys_id", 0x41007004);
@@ -161,12 +164,12 @@ static void versatile_init(MachineState *machine, int board_id)
     arm_load_kernel(cpu, machine, &versatile_binfo);
 }
 
-static void vpb_init(MachineState *machine)
+static void hi3516ev100_init(MachineState *machine)
 {
     versatile_init(machine, 0x183);
 }
 
-static void vab_init(MachineState *machine)
+static void hi3516cv300_init(MachineState *machine)
 {
     versatile_init(machine, 0x25e);
 }
@@ -176,11 +179,12 @@ static void hi3516ev100_class_init(ObjectClass *oc, void *data)
     MachineClass *mc = MACHINE_CLASS(oc);
 
     mc->desc = "ARM HiSilicon 3516EV100 SoC (ARM926EJ-S)";
-    mc->init = vpb_init;
-    mc->block_default_type = IF_SCSI;
+    mc->init = hi3516ev100_init;
+    mc->block_default_type = IF_MTD;
     mc->ignore_memory_transaction_failures = true;
     mc->default_cpu_type = ARM_CPU_TYPE_NAME("arm926");
-    mc->default_ram_id = "versatile.ram";
+    mc->default_ram_size = 64 * MiB;
+    mc->default_ram_id = "hisilicon.ram";
 }
 
 static const TypeInfo hi3516ev100_type = {
@@ -194,11 +198,12 @@ static void hi3516cv300_class_init(ObjectClass *oc, void *data)
     MachineClass *mc = MACHINE_CLASS(oc);
 
     mc->desc = "ARM HiSilicon 3516CV300 SoC (ARM926EJ-S)";
-    mc->init = vab_init;
-    mc->block_default_type = IF_SCSI;
+    mc->init = hi3516cv300_init;
+    mc->block_default_type = IF_MTD;
     mc->ignore_memory_transaction_failures = true;
     mc->default_cpu_type = ARM_CPU_TYPE_NAME("arm926");
-    mc->default_ram_id = "versatile.ram";
+    mc->default_ram_size = 128 * MiB;
+    mc->default_ram_id = "hisilicon.ram";
 }
 
 static const TypeInfo hi3516cv300_type = {
