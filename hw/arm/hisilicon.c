@@ -46,10 +46,6 @@ static void hisilicon_init(MachineState *machine, int board_id)
     SysBusDevice *busdev;
     int n;
 
-    MemoryRegion *lowram = g_new(MemoryRegion, 1);
-    memory_region_init_alias(lowram, NULL, "lowmem", machine->ram,
-                             0, 128 * GiB);
-    memory_region_add_subregion(sysmem, 0x0, lowram);
     memory_region_add_subregion(sysmem, 0x80000000, machine->ram);
 
     cpuobj = object_new(machine->cpu_type);
