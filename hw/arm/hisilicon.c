@@ -74,14 +74,11 @@ static void versatile_init(MachineState *machine, int board_id)
     memory_region_add_subregion(address_space_mem, 0xc0000000 + ram_base,
                                 phys_ram_alias);
 
-#if 1
     sysctl = qdev_new("realview_sysctl");
     qdev_prop_set_uint32(sysctl, "sys_id", 0x41007004);
     qdev_prop_set_uint32(sysctl, "proc_id", 0x02000000);
     sysbus_realize_and_unref(SYS_BUS_DEVICE(sysctl), &error_fatal);
     sysbus_mmio_map(SYS_BUS_DEVICE(sysctl), 0, 0x10000000);
-
-#endif
 
     dev = sysbus_create_varargs("pl190", 0x10040000,
                                 qdev_get_gpio_in(DEVICE(cpu), ARM_CPU_IRQ),
@@ -90,6 +87,9 @@ static void versatile_init(MachineState *machine, int board_id)
     for (n = 0; n < 32; n++) {
         pic[n] = qdev_get_gpio_in(dev, n);
     }
+
+    dev = sysbus_create_simple("pl022", 0x12120000, pic[6]);
+    dev = sysbus_create_simple("pl022", 0x12121000, pic[7]);
 
     sysbus_create_simple("platform-ehci-usb", 0x10120000, pic[15]);
     sysbus_create_simple("sysbus-ohci", 0x10110000, pic[16]);
