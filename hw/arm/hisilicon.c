@@ -36,7 +36,7 @@
 
 static struct arm_boot_info versatile_binfo;
 
-static void versatile_init(MachineState *machine, int board_id)
+static void hisilicon_init(MachineState *machine, int board_id)
 {
     Object *cpuobj;
     ARMCPU *cpu;
@@ -46,36 +46,15 @@ static void versatile_init(MachineState *machine, int board_id)
     SysBusDevice *busdev;
     int n;
 
-    cpuobj = object_new(machine->cpu_type);
-
-    qdev_realize(DEVICE(cpuobj), NULL, &error_fatal);
-
-    cpu = ARM_CPU(cpuobj);
-
-#if 0
     MemoryRegion *lowram = g_new(MemoryRegion, 1);
     memory_region_init_alias(lowram, NULL, "lowmem", machine->ram,
-                             0, 0x800000 * 2);
+                             0, 128 * GiB);
     memory_region_add_subregion(sysmem, 0x0, lowram);
-#endif
-    memory_region_add_subregion(sysmem, /*0x80000000*/ 0, machine->ram);
+    memory_region_add_subregion(sysmem, 0x80000000, machine->ram);
 
-#if 0
-    MemoryRegion *phys_ram = g_new(MemoryRegion, 1);
-    MemoryRegion *phys_ram_alias = g_new(MemoryRegion, 1);
-
-    ram_addr_t ram_base = 0x80000000;
-    ram_addr_t ram_size = 0x10000000;
-    memory_region_init_ram(phys_ram, NULL, "nios2.ram", ram_size,
-                           &error_abort);
-    memory_region_init_alias(phys_ram_alias, NULL, "nios2.ram.alias",
-                             phys_ram, 0, ram_size);
-
-    MemoryRegion *address_space_mem = get_system_memory();
-    memory_region_add_subregion(address_space_mem, ram_base, phys_ram);
-    memory_region_add_subregion(address_space_mem, 0xc0000000 + ram_base,
-                                phys_ram_alias);
-#endif
+    cpuobj = object_new(machine->cpu_type);
+    qdev_realize(DEVICE(cpuobj), NULL, &error_fatal);
+    cpu = ARM_CPU(cpuobj);
 
     sysctl = qdev_new("realview_sysctl");
     qdev_prop_set_uint32(sysctl, "sys_id", 0x41007004);
@@ -83,10 +62,20 @@ static void versatile_init(MachineState *machine, int board_id)
     sysbus_realize_and_unref(SYS_BUS_DEVICE(sysctl), &error_fatal);
     sysbus_mmio_map(SYS_BUS_DEVICE(sysctl), 0, 0x10000000);
 
+#if 1
+    // CV300
     dev = sysbus_create_varargs("pl190", 0x10040000,
                                 qdev_get_gpio_in(DEVICE(cpu), ARM_CPU_IRQ),
                                 qdev_get_gpio_in(DEVICE(cpu), ARM_CPU_FIQ),
                                 NULL);
+#else
+    //EV300
+    dev = sysbus_create_varargs("arm-gicv3", 0x10300000,
+                                qdev_get_gpio_in(DEVICE(cpu), ARM_CPU_IRQ),
+                                qdev_get_gpio_in(DEVICE(cpu), ARM_CPU_FIQ),
+                                NULL);
+    qdev_prop_set_uint32(dev, "redist-region-count", 1);
+#endif
     for (n = 0; n < 32; n++) {
         pic[n] = qdev_get_gpio_in(dev, n);
     }
@@ -97,9 +86,17 @@ static void versatile_init(MachineState *machine, int board_id)
     sysbus_create_simple("platform-ehci-usb", 0x10120000, pic[15]);
     sysbus_create_simple("sysbus-ohci", 0x10110000, pic[16]);
 
+#if 1
+    // CV300
     pl011_create(0x12100000, pic[5], serial_hd(0));
     pl011_create(0x12101000, pic[30], serial_hd(1));
     pl011_create(0x12102000, pic[25], serial_hd(2));
+#else
+    // EV300
+    pl011_create(0x12040000, pic[7], serial_hd(0));
+    pl011_create(0x12041000, pic[8], serial_hd(1));
+    pl011_create(0x12042000, pic[9], serial_hd(2));
+#endif
 
     dev = qdev_new("pl080");
     object_property_set_link(OBJECT(dev), "downstream", OBJECT(sysmem),
@@ -109,9 +106,17 @@ static void versatile_init(MachineState *machine, int board_id)
     sysbus_mmio_map(busdev, 0, 0x10030000);
     sysbus_connect_irq(busdev, 0, pic[14]);
 
+#if 1
+    //CV300
     sysbus_create_simple("sp804", 0x12000000, pic[3]);
     sysbus_create_simple("sp804", 0x12001000, pic[4]);
+#else
+    //EV300
+    sysbus_create_simple("sp804", 0x12000000, pic[5]);
+    sysbus_create_simple("sp804", 0x12001000, pic[6]);
+#endif
 
+#if 1
     sysbus_create_simple("pl061", 0x12140000, pic[31]);
     sysbus_create_simple("pl061", 0x12141000, pic[31]);
     sysbus_create_simple("pl061", 0x12142000, pic[31]);
@@ -121,6 +126,7 @@ static void versatile_init(MachineState *machine, int board_id)
     sysbus_create_simple("pl061", 0x12146000, pic[31]);
     sysbus_create_simple("pl061", 0x12147000, pic[31]);
     sysbus_create_simple("pl061", 0x12148000, pic[31]);
+#endif
 
     /* Memory map for Versatile/PB:  */
     /* 0x10000000 System registers.  */
@@ -161,17 +167,23 @@ static void versatile_init(MachineState *machine, int board_id)
 
     versatile_binfo.ram_size = machine->ram_size;
     versatile_binfo.board_id = board_id;
+    versatile_binfo.loader_start = 0x80000000;
     arm_load_kernel(cpu, machine, &versatile_binfo);
 }
 
 static void hi3516ev100_init(MachineState *machine)
 {
-    versatile_init(machine, 0x183);
+    hisilicon_init(machine, 0x3516e100);
 }
 
 static void hi3516cv300_init(MachineState *machine)
 {
-    versatile_init(machine, 0x25e);
+    hisilicon_init(machine, 0x3516c300);
+}
+
+static void hi3516ev300_init(MachineState *machine)
+{
+    hisilicon_init(machine, 0x3516e300);
 }
 
 static void hi3516ev100_class_init(ObjectClass *oc, void *data)
@@ -212,10 +224,30 @@ static const TypeInfo hi3516cv300_type = {
     .class_init = hi3516cv300_class_init,
 };
 
-static void versatile_machine_init(void)
+static void hi3516ev300_class_init(ObjectClass *oc, void *data)
+{
+    MachineClass *mc = MACHINE_CLASS(oc);
+
+    mc->desc = "ARM HiSilicon 3516EV300 SoC (Cortex-A7)";
+    mc->init = hi3516ev300_init;
+    mc->block_default_type = IF_MTD;
+    mc->ignore_memory_transaction_failures = true;
+    mc->default_cpu_type = ARM_CPU_TYPE_NAME("cortex-a7");
+    mc->default_ram_size = 128 * MiB;
+    mc->default_ram_id = "hisilicon.ram";
+}
+
+static const TypeInfo hi3516ev300_type = {
+    .name = MACHINE_TYPE_NAME("hi3516ev300"),
+    .parent = TYPE_MACHINE,
+    .class_init = hi3516ev300_class_init,
+};
+
+static void hisilicon_machine_init(void)
 {
     type_register_static(&hi3516ev100_type);
     type_register_static(&hi3516cv300_type);
+    type_register_static(&hi3516ev300_type);
 }
 
-type_init(versatile_machine_init)
+type_init(hisilicon_machine_init)
