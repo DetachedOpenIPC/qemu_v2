@@ -70,6 +70,7 @@ static uint64_t arm_sysctl_read(void *opaque, hwaddr offset,
     switch (offset) {
     case 0x00: /* ID */
         return s->sys_id;
+	/*
     case 0x0EE0:
 	return 0;
     case 0x0EE4:
@@ -77,7 +78,7 @@ static uint64_t arm_sysctl_read(void *opaque, hwaddr offset,
     case 0x0EE8:
 	return 0x16;
     case 0x0EEC:
-	return 0x35;
+	return 0x35;*/
     default:
         qemu_log_mask(LOG_GUEST_ERROR,
                       "arm_sysctl_read: Bad register offset 0x%x\n",
